@@ -33,124 +33,11 @@ is the cross-plugin integration check the per-plugin layers can't be.
 
 ## Planning intake (Phase 0, before any build layer)
 
-Run once per new plugin, before that plugin's `scaffold` task can be
-claimed. Always surface this as an explicit question to the user, even
-when confident which answer fits — never infer the answer from the
-plugin's apparent complexity and proceed without asking: mechanical
-intake (name + goal + outcome, fast) or the full BMAD shelf
-(brainstorming → brief → PRD → UX spec, the same procedure
-`full-stack-app`/`pwa-app` run, archived to `.hedgehog/BMAD/`)? A trivial
-single-tool plugin usually wants mechanical; a plugin with real ambiguity
-in its hook, UI, or protocol-driver shape can genuinely benefit from
-BMAD's elicitation — that's context for how to phrase the question and
-state a recommendation ("this sounds trivial enough for mechanical
-intake — sound right, or do you want the full BMAD pass?"), not a license
-to skip asking it. The choice is the user's, not fixed by this core.
-
-Ask it as its own distinct, dedicated prompt — a yes/no or
-multiple-choice tool call, not folded into the same turn as any other
-question (e.g. confirming the plugin's name, the mechanical path's next
-step). End the turn there and wait for the user's actual answer before
-starting either path; do not proceed to any step of either path in the
-same response that states the question.
-
-**Anti-pattern:** stating a recommendation and continuing in the same
-turn — "Let's do mechanical intake since this is trivial — now, what
-should we call the plugin?" — does not satisfy "surfacing it as an
-explicit question," even though it names both options and states a
-recommendation. Mentioning the choice is not the same as asking it: the
-turn must end on the question alone, with intake work starting only
-after the user replies.
-
-**Mechanical path:**
-
-1. **Confirm the plugin's name and goal with the user** — the plugin
-   name becomes `{module}` everywhere in the compiled graph (directory
-   name under `plugins/`, commit scopes), so confirm it matches the generator's naming rule (lowercase,
-   starts with a letter, letters/digits/hyphens only) before adding the
-   intent. State the goal (what the plugin does) and outcome (what
-   "done" looks like — usually: boots under DSH, completes the smoke
-   task, bundles cleanly) in plain terms and get explicit go-ahead before
-   writing anything to the build graph.
-2. **Add the intent**: `hedgehog intent add --id <plugin-name> --goal
-   "<what this plugin does>" --outcome "<what done looks like>"` — one
-   call per plugin, no BMAD archive, no mined brief. Run `hedgehog plan`
-   next to compile it against this core's `core.yaml` into the
-   six per-plugin layer tasks, then `hedgehog status` to show the
-   compiled chain.
-3. **Commit planning intake's output as one commit**,
-   `chore(planning): intake` — the committed intent
-   (`.hedgehog/intents/<plugin-name>.json`) and root `CLAUDE.md`'s filled
-   placeholders, if this is the project's first intent.
-   `.hedgehog/hedgehog.db` is gitignored and derived — `hedgehog plan`
-   compiles it from the committed intent, and `hedgehog db rebuild`
-   re-derives it from that same intent plus git history.
-4. **Hand off to `bootstrap`** (first plugin) or straight into The Loop
-   (an additional plugin in an already-bootstrapped project) once the
-   commit lands.
-
-**BMAD path:**
-
-1. **Run `hedgehog-planning-intake`'s Phase 0 in full**, the same shared
-   shelf `full-stack-app`/`pwa-app` run: state the BMAD attribution, then
-   `bmad-forge-idea` → `bmad-brainstorming` → `bmad-product-brief` →
-   `bmad-prfaq` → `bmad-prd` → `bmad-ux` → `bmad-deep-recon`, archived to
-   `.hedgehog/BMAD/` with that skill's fixed layout. This plugin's own
-   name, goal, and shape (tool, hook, UI, or protocol-driver — see
-   `dsh-plugin-shapes/SKILL.md`) should fall out of the PRD and UX spec by
-   the end of this pass.
-2. **Mine `.hedgehog/BMAD/04-prd.md` into one intent**: the plugin name
-   (matching the generator's naming rule, same constraint as the
-   mechanical path's step 1), goal, and outcome, drawn from the PRD's
-   Features/FRs rather than typed fresh — this core still has one intent
-   per plugin, so mining collapses the PRD to that single call rather
-   than one intent per Feature the way `full-stack-app` does. Confirm the
-   mined name/goal/outcome with the user before writing anything, the
-   same go-ahead the mechanical path's step 1 gets.
-3. **Add the intent and continue exactly as the mechanical path's steps
-   2–4**: `hedgehog intent add`, `hedgehog plan`, `hedgehog status`, the
-   `chore(planning): intake` commit (this path's commit also includes
-   `.hedgehog/BMAD/`, archival and immutable from here), then hand off to
-   `bootstrap` or The Loop.
-
-`planner` decides when this section first runs. Every additional plugin
-in an already-built project runs this section again, from the top, as
-its own intake (see Stop Condition below).
+Read [Planning intake (Phase 0)](references/planning-intake.md) when a new plugin starts, before its `scaffold` task can be claimed.
 
 ## The generator step (before `scaffold` can be claimed)
 
-`scaffold`'s scope files don't get hand-authored — they get generated.
-**Run `pnpm generate:tool <plugin-name>` from the repo root before
-claiming a plugin's `scaffold` task.** It produces the plugin's
-`package.json` (with the `dsh.bundle.patch` block and pinned deps),
-`cordis.patch.yml`, a stub `src/index.ts` that typechecks and boots
-(`execute()` throws "not implemented"), `tsconfig.json`, a placeholder
-smoke-prompt file at `.hedgehog/dsh-smoke/<plugin-name>.md`, and a
-dev-patch `cordis.yml` for the local `pnpm dsh web --patch` launch loop.
-It also appends the plugin's bullet to the root `README.md` and installs
-the plugin's dependencies, which updates `pnpm-lock.yaml`. `scaffold`'s
-scope covers all of these except `cordis.yml`: the generator writes the
-checkout's absolute path into it, so it is gitignored and a fresh
-checkout recreates it with `pnpm generate:overlay <plugin-name>`.
-
-The generator runs before the claim, so its output is already in the
-working tree when `hedgehog claim` snapshots it. `hedgehog verify` then
-commits everything inside `scaffold`'s scope, generated files included.
-
-This changes what `harness-eng`'s `scaffold`-layer work actually is: not
-writing these files from scratch, but confirming the generator's output
-matches the plugin's actual intent and adjusting anything that needs a
-judgment call the generator can't make — then filling in the smoke-prompt
-placeholder with a real one-line task prompt that will exercise the
-plugin end-to-end once `logic` and `wiring` are done. `scaffold`'s own
-`verify` (`node tools/generators/verify-scaffold.mjs {module}`) checks
-the generator's output is well-formed; it does not check the smoke
-prompt is real rather than still the TODO placeholder, so `harness-eng`
-confirms that by inspection before presenting the layer.
-
-If `pnpm generate:tool <plugin-name>` hasn't been run yet for a plugin
-whose intent already exists, that's the first thing to do — not a build
-step to work around by hand-writing the scaffold files.
+Read [The generator step](references/generator-step.md) when a plugin's `scaffold` task is about to be claimed.
 
 ## The Loop (every unit of work)
 
@@ -241,17 +128,7 @@ wrong layer is fixed forward later via the Correction Protocol.
 
 ## Visibility step (advisory, after `smoke` passes)
 
-`smoke`'s automated verify proves the plugin works — it does not show
-anyone the plugin working. Once a plugin's `smoke` task is `complete`,
-**offer the developer `pnpm dsh web --patch plugins/<plugin-name>/cordis.yml`**
-so they can open `127.0.0.1:3080` and see the plugin loaded live in the
-browser, actually callable, not just green on a typecheck. This is
-manual, human-visible, and purely advisory: it never blocks `bundle` or
-any later layer if the developer skips it, and `hedgehog verify` does
-not check whether it ran. Offer it every time `smoke` completes, even if
-declined before — it's cheap to offer and it's the only point in the
-loop where the plugin is actually seen working rather than proven
-working by a command's exit code.
+Read [Visibility step](references/visibility-step.md) when a plugin's `smoke` task is `complete`.
 
 ## Friction log
 
@@ -271,76 +148,11 @@ procedure (what a good note carries, what `tweaker` does with it) is
 
 ## Correction Protocol
 
-The steps are `hedgehog-orchestrating`'s "Correction Protocol". Check
-the LSP tool's findReferences/incomingCalls against the symbol before
-patching, so a fix to one plugin's shared type doesn't miss a caller in
-another. For this core specifically:
-
-- **A correction ripples forward through one plugin's own chain.** A
-  wrong `logic` layer for a given plugin ripples through that same
-  plugin's `wiring`, `smoke`, and `bundle` — each its own small commit,
-  in order, claim → fix → verify at each step. The layer being corrected
-  is usually already `complete` by the time the problem surfaces (that's
-  the normal way a Correction Protocol pass gets triggered — a later
-  layer breaks and traces back to an earlier one that already verified
-  clean), so the reopening step is `hedgehog reopen <task-id> --confirm`,
-  not `hedgehog retry` — `retry` only returns an already-`blocked` task to
-  `planned`; it does nothing for a `complete` one. `reopen` also reopens
-  every already-`complete` layer downstream of it in the same plugin's
-  chain, in one call, so `wiring`/`smoke`/`bundle` don't need reopening
-  individually. If a fix instead lands as a hand-authored commit outside
-  `hedgehog verify` (rare — prefer `reopen` first), record it with
-  `hedgehog reconcile confirm <task-id> --reason "<why>"`.
-- **A correction to one plugin does not ripple to other plugins.**
-  Because layers are module-axis (independent per `{module}`), patching
-  plugin A's `logic` layer has no effect on plugin B's tasks — don't
-  re-verify or re-touch a different plugin's chain just because a
-  sibling plugin needed a fix.
-- **Unless the correction touches something `join` depends on
-  cross-plugin.** If the patch changes a shared type, a workspace-level
-  dependency, or anything else `join`'s workspace-wide typecheck could
-  catch, `join` re-runs after every affected plugin's own chain is fixed
-  — not before. `join` being `once: true` means it only unlocks after
-  every plugin's `bundle` is complete in the first place, so a
-  correction that reopens `join` is really: fix each affected plugin's
-  chain forward to `bundle` again, then let `join` re-claim and re-verify
-  once all of them land.
-
-The orchestrating session runs this protocol and owns every commit in
-it. `harness-eng` re-runs whichever layer the patch targets — there's no
-other agent to hand off to, unlike a core that splits build and review
-across agents. Use `conventional-commits` when a correction touches
-several layers in one working-tree pass and needs splitting back into
-per-layer commits.
-
-### Post-build entry
-
-The procedure is `hedgehog-orchestrating`'s "Post-build entry". This
-core routes here when something is wrong in a plugin that's already
-shipped past `bundle` (or past `join`).
-
-**New scope on this core isn't a post-build entry.** Another plugin is a
-new intent: it goes through this skill's Planning intake above, run again
-for that plugin, then `hedgehog plan` compiles its own six-layer chain.
-Post-build entry is for fixing something already built.
+Read [Correction Protocol (this core)](references/correction-protocol.md) when a verify failure or a defect in already-verified work calls for the Correction Protocol.
 
 ## Phase Transition Checks
 
-`hedgehog claim` hands out a layer only once its dependency is
-`complete`, and `join` only after every plugin's `bundle`; none of that
-is re-checked by hand. Two inputs the graph cannot see:
-
-Before claiming `smoke`, confirm the smoke-prompt placeholder at
-`.hedgehog/dsh-smoke/<plugin-name>.md` has been replaced with a real
-task prompt — a `smoke` task claimed against the generator's original
-`TODO: replace...` placeholder will fail `verify` in a way that reads
-like a DSH problem when it's actually an unfinished `scaffold` step.
-Also confirm `DEEPSEEK_API_KEY` resolves (a `.env` copied from
-`.env.example` and filled in is the usual path) — `smoke` is the first
-layer that boots a real DSH profile and calls the model, so a missing
-key surfaces here as `MISSING_CREDENTIAL`, not as a DSH or plugin bug.
-`hedgehog-bootstrap-deepseek-harness-core` raises this once at project
-start; re-check it here if that was skipped or the key has expired.
+Read [Phase Transition Checks](references/phase-transition-checks.md) when a layer is verified and the next phase is about to start.
 
 ## Rules
 
