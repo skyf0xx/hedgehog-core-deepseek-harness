@@ -154,6 +154,10 @@ the pin without re-verifying that file first.**
    `does not provide an export named …`. Confirm that every
    `@deepseek-ai/dsh-*` lockfile entry resolves to the pinned tag, apart
    from the few shared libraries that carry their own versions.
+   The repository's dependency review fails a lockfile that resolves a
+   package with a high-severity advisory: pin a patched version of a
+   transitive package through `pnpm.overrides` in `workspace/package.json`
+   (the `@modelcontextprotocol/*` entries are one such set).
    Unrelated importer removals (e.g. a stale `plugins/*` directory that no
    longer exists on disk, since `plugins/` ships with only a `.gitkeep`)
    are expected pnpm pruning.
