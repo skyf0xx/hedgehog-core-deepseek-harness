@@ -5,38 +5,31 @@ description: Use whenever `harness-eng` is writing a DSH plugin's own TypeScript
 
 # DSH Plugin Shapes
 
-`harness-eng` decides *which* shape a given plugin intent needs — that
-judgment call belongs to the task, not to this skill. This skill covers
-*how* to write each shape once chosen: the plugin's own TypeScript body,
-catalogued against DSH's docs. It doesn't cover the bundle/manifest
-wrapper (`package.json`'s `dsh.bundle`, `cordis.patch.yml`) that every
-shape shares regardless of which one it implements — that's the
-tool-plugin generator's concern, not this skill's.
+`harness-eng` decides which shape a plugin intent needs. This skill covers
+how to write each shape once chosen: the plugin's own TypeScript body,
+catalogued against DSH's docs. The bundle/manifest wrapper every shape
+shares (`package.json`'s `dsh.bundle`, `files`, `cordis.patch.yml`) is the
+tool-plugin generator's concern.
 
 **Verified against DSH tag `dsh-v0.3.0-rc.4`**, the tag `package.json` pins
 `@deepseek-ai/dsh` and `@deepseek-ai/dsh-tools` to. Each shape cites the
-`docs/` files it was checked against.
+`docs/` files it was checked against. Every confirmed-event,
+confirmed-signature, and "doesn't exist" claim is guaranteed only as of
+that tag, so a re-pin needs this file re-checked for corrections and
+feature parity first (`dsh-pin-upgrade`).
 
-A subset of `docs/` ships inside the pinned package at
+A subset of `docs/` ships in the pinned package at
 `node_modules/@deepseek-ai/dsh/docs/` after `pnpm install`
 (`subsystems/tools.md`, `slots.md`, `session-projection.md`, and
-`user/develop/framework/events.md` among them; `subsystems/mcp.md` is not).
-Read a cited doc there first; read one missing there from the pinned tag on
-GitHub. This is the one owning statement of which DSH
-revision this skill's catalog was checked against — every confirmed-event,
-confirmed-signature, and "doesn't exist" claim below is only guaranteed
-true as of that tag. A re-pin to a newer `rc` or stable tag needs this
-skill's claims re-checked against the new tag's own docs — for both
-corrections and feature parity — before the
-pin line above is updated to match; don't bump the pin in
-`package.json` without also re-verifying this file.
+`user/develop/framework/events.md` among them; `subsystems/mcp.md` is
+not). Read a cited doc there first, and a missing one from the pinned tag
+on GitHub.
 
 ## Not covered
 
-This skill catalogs plugin-facing `ctx.*` shapes only. Each item below
-has no shape, for the blocker named. A plugin that needs one reads that
-subsystem's own doc or package README first and logs friction via
-`hedgehog friction add` if the shape still does not resolve.
+Each item below has no shape, for the blocker named. A plugin that needs
+one reads that subsystem's own doc or package README first and logs
+friction via `hedgehog friction add` if the shape still does not resolve.
 
 - Bundle and profile composition (`cordis.patch.yml`, `dsh plugin
   --profile`, default tool sets): the generator's concern, not a `ctx.*`
@@ -71,16 +64,11 @@ subsystem's own doc or package README first and logs friction via
 - MCP client internals: internal to `dsh-mcp-client`, not a `ctx.*`
   surface.
 
-## v0.1 generator coverage: tool shape only
+## Generator coverage
 
-`pnpm generate:tool <name>` scaffolds the **tool** shape only. Hook, UI,
-and protocol-driver/service plugins have no generator yet in this core —
-they're hand-authored using this skill as reference. This is deliberate,
-not an oversight: DSH's extension-point vocabulary for hooks and UI
-plugins is less stable right now than the tool-registration API, so
-building a generator against it wouldn't pay back the investment yet. If
-that changes, a generator for one of these shapes is a `planner`
-Phase-0-scoped addition to this core, not something to improvise inline.
+`pnpm generate:tool <name>` scaffolds the **tool** shape only; hook, UI,
+and protocol-driver/service plugins are hand-authored from this catalog
+(`CLAUDE.core.md` gives the reason).
 
 Every DSH plugin, regardless of shape, is a TypeScript module exporting
 `name` and `apply(ctx: Context)`, in one of three structural forms:
@@ -130,13 +118,9 @@ The framework loads and readies every declared dependency before the
 plugin initializes; a required dependency that later disappears while the
 app is running causes dependent plugins to dispose automatically.
 
-DSH's own docs put it plainly: "Function form is sufficient in most
-cases. Use class form when the plugin provides a service to other
-plugins."
-
-The shapes below are matches of an *intent* — what the plugin is
-for — onto these structural forms, not additional structural options
-beyond the three above.
+DSH's docs: "Function form is sufficient in most cases. Use class form
+when the plugin provides a service to other plugins." The shapes below
+match a plugin's intent onto these three forms.
 
 ## Shape and section reference
 
@@ -165,64 +149,51 @@ Each shape and the Agent-passing section live in their own file under `reference
 
 ## Constraints
 
-- This skill catalogs shape and DSL only — it doesn't judge which shape
-  fits a given plugin intent. That call belongs to `harness-eng`,
-  informed by the task at hand.
 - **`ctx.agent` does not exist at the pinned tag.** A plugin body that
-  reads `ctx.agent` was written from memory of an older rc — pass the `Agent` explicitly instead, or use
-  `ctx.agents.currentInitiator()`/`requireInitiator()`. See "Agent-passing
-  and `agent.inbox`" above before touching any call that assumes
-  `ctx.agent`.
-- **Don't switch models from `agent/request`.** The hook is deprecated;
-  record a Session selection with `agent.model.select(...)` instead (see
-  the Agent-passing section).
-- **`Inbox` is not an importable runtime class.** Access pending inbox
-  state through `agent.inbox` (the confirmed `nextTurn`/`nextStep`/
-  `clear`/`append`/`prepend`/`replace`/`remove`/`splice` surface); don't
-  call `agent.inbox.hasPending()` or `agent.inbox.claim()` — neither is
-  public at this tag.
-- Don't invoke an extension-point name (a `ctx.on` event string, a
-  service name, a method like `agent.followup()`, or a slot key) that
-  isn't confirmed in this file or in a doc you've just re-fetched. A
-  plausible-sounding name is still an invented one. This includes literal
-  field names on a request object this skill left as a placeholder
-  comment (Shapes 5, 6, 9, 10, 14, 17) — confirm those against the cited source
-  file, don't guess them from the prose description. For Shape 10
-  specifically, a slot key must appear in `slots.md`'s "Conversation
-  hierarchy" or the generated Client inspect catalog — don't register
-  into a key invented from what "feels like" it should exist.
+  reads it was written from an older rc: pass the `Agent` explicitly, or
+  use `ctx.agents.currentInitiator()`/`requireInitiator()` (see
+  `references/agent-passing.md`).
+- **Switch models through `agent.model.select(...)`**; the `agent/request`
+  hook is deprecated for it (see `references/agent-passing.md`).
+- **`Inbox` is not an importable runtime class.** Use `agent.inbox`
+  (confirmed surface: `nextTurn`/`nextStep`/`clear`/`append`/`prepend`/
+  `replace`/`remove`/`splice`). `agent.inbox.hasPending()` and
+  `agent.inbox.claim()` are not public at this tag.
+- Invoke only extension-point names (a `ctx.on` event string, a service
+  name, a method like `agent.followup()`, a slot key) confirmed in this
+  file or a doc you just re-fetched; a plausible name is still invented.
+  This covers literal field names on a request object this skill left as
+  a placeholder comment (Shapes 5, 6, 9, 10, 14, 17): confirm them against
+  the cited source file. A Shape 10 slot key must appear in `slots.md`'s
+  "Conversation hierarchy" or the generated Client inspect catalog.
 - Where this skill flags a doc as thin or a signature as unconfirmed
-  (Shape 4's `ctx.provide()` correction, the Agent/Inbox section's
-  import-specifier gap, Shapes 5/6/7/8/9/10/12/14/17/18's unrestated request-type
-  fields), stay
-  thin rather than filling the gap — re-fetch DSH's docs for the specific
-  call, and log friction via `hedgehog friction add` if the docs still
-  don't cover it, instead of shipping a plugin against a guessed API.
-- Tool-shape plugins go through `pnpm generate:tool <name>` first; this
-  skill's Shape 1 snippet is for extending or hand-checking generated
-  output, not for hand-authoring a tool plugin from scratch.
+  (Shape 4's `ctx.provide()` correction, the Agent/Inbox import-specifier
+  gap, the unrestated request-type fields of Shapes 5-10, 12, 14, 17,
+  18), re-fetch DSH's docs for the call and log friction when they still
+  do not cover it; a guessed API does not ship.
+- Tool-shape plugins start from `pnpm generate:tool <name>`; Shape 1's
+  snippet extends or hand-checks generated output.
 - Stability varies by shape. Shapes 1-4 are the most settled. Shape 5
   (Agent Team), Shape 6's tree and naming model, Shapes 7 (Jobs) and 8
   (Workflow, abstract seams by the docs' own description), Shape 12
-  (Schedule) and Shape 13's timed questions (behind an experimental,
-  manually enabled mode) are more likely to move between tags. Shape 10
-  (Web Client slots) has a large surface: the `client-resources.md`
-  provider contract is confirmed, but the full owner-props table per slot
-  key is not exhaustively transcribed. Shape 11 (Agent presets) leaves
-  `PresetDefinition`'s field shape unresolved. The `ctx.agents.create`/
-  `resume` and `ctx.agentLoop` surface leaves `CreateAgentOptions`/
-  `ResumeAgentOptions`/`AgentHandle`/`AgentFactory` unresolved beyond
-  their method signatures. Shape 14 (PTC provider / sandbox) leaves its
-  request/result/policy types unresolved beyond method signatures. Shape
-  15 (Working directory) is thin beyond its four confirmed methods.
-  Shape 16 (Git worktrees) sits on an experimental package shipped off by
-  default. The Plugin state records note records that `appendPluginRecord` is
-  reserved for DSH's own experimental packages. Shape 17 leaves
-  `McpServerRegistration` unresolved, and Shape 18's unit contract is
-  confirmed but its package README is unread. Shape 19 leaves
-  `LocalizedText` and the `WebError` constructor unresolved. Treat every gap as a gap,
-  not as settled.
-- Doesn't cover the bundle/manifest wrapper (`package.json`'s `dsh.bundle`
-  block, `files`, `cordis.patch.yml`'s `insert` entry) — that wrapper is
-  the same across every shape and is the generator's concern, not this
-  skill's.
+  (Schedule), and Shape 13's timed questions (an experimental, manually
+  enabled mode) are likelier to move between tags. Known gaps, each a gap
+  and not a settled fact:
+  - Shape 10 (Web Client slots): the `client-resources.md` provider
+    contract is confirmed; the owner-props table per slot key is not
+    transcribed.
+  - Shape 11: `PresetDefinition`'s field shape is unresolved.
+  - `ctx.agents.create`/`resume` and `ctx.agentLoop`: `CreateAgentOptions`,
+    `ResumeAgentOptions`, `AgentHandle`, and `AgentFactory` are
+    unresolved beyond method signatures.
+  - Shape 14 (PTC provider / sandbox): request, result, and policy types
+    are unresolved beyond method signatures.
+  - Shape 15 (Working directory): thin beyond its four confirmed methods.
+  - Shape 16 (Git worktrees): sits on an experimental package shipped off
+    by default.
+  - Plugin state records: `appendPluginRecord` is reserved for DSH's own
+    experimental packages.
+  - Shape 17: `McpServerRegistration` is unresolved. Shape 18: the unit
+    contract is confirmed and its package README is unread.
+  - Shape 19: `LocalizedText` and the `WebError` constructor are
+    unresolved.

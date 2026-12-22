@@ -10,13 +10,11 @@ the repeatable structure rather than an agent freehand-authoring
 boilerplate, and a real DSH boot (`headless`, then optionally the Web UI)
 proves a plugin works rather than trusting a typecheck alone.
 
-DSH is pre-1.0 and moves fast; its own docs warn of breaking changes
-between `rc` tags. This core treats that churn as the expected cost of
-building against DSH early rather than waiting for it to stabilize —
-friction gets logged aggressively via `hedgehog friction add` and fixed
-forward, not designed around.
+DSH is pre-1.0 and its docs warn of breaking changes between `rc` tags.
+This core treats that churn as the expected cost of building early:
+friction gets logged with `hedgehog friction add` and fixed forward.
 
-### The skills — invoke these, don't improvise
+### The skills
 
 - **`hedgehog-dsh-loop`** — every unit of work once bootstrapped:
   `hedgehog claim` emits the packet for each ready layer across every
@@ -39,19 +37,12 @@ forward, not designed around.
   working-tree pass and needs splitting back into per-layer commits
   (mainly Correction Protocol cleanups).
 
-### The agents — delegate the judgment calls
+### The agents
 
-- **`harness-eng`** — builds every layer, for every plugin: `scaffold`
-  (confirms and adjusts `pnpm generate:tool`'s output, fills in the real
-  smoke prompt), `logic` (the plugin's actual TypeScript behavior, via
-  `dsh-plugin-shapes`), `wiring` (the Cordis patch plumbing that gets the
-  plugin loaded under a real profile), `smoke` (proves the plugin boots
-  and completes one real task under DSH), `bundle` (publish-readiness),
-  and `join` (the one cross-plugin integration check, run once after
-  every plugin's `bundle` is complete). One continuous engineering role
-  per plugin, not a split between build and review agents.
+- **`harness-eng`** — builds every layer for every plugin, one
+  continuous engineering role per plugin with no build/review split.
 
-## The constants (do not deviate)
+## The constants
 
 ### Stack (locked — manual re-pin only, no add-ons on this core)
 
@@ -65,13 +56,10 @@ DSH's `rc` cadence, so its pin is not the same string as the other two ·
 layers' gate. See `package.json` for the exact pinned versions
 currently in effect.
 
-A new `rc` tag lands often; this core's pin only moves when a human
-re-pins it by hand after evaluating what actually broke, then regenerates
-and re-verifies the whole workspace before the change ships. Never
-bump a pin mid-build to chase a newer feature — that's a package-level
-decision, not a build-task one. If a task seems to need something the
-pinned version doesn't have, log it with `hedgehog friction add` and
-report it rather than bumping the dependency.
+The pin moves only when a human re-pins it by hand after evaluating what
+broke, then regenerates and re-verifies the whole workspace. A task that
+needs something the pinned version lacks is logged with `hedgehog
+friction add` and reported.
 
 ### Layout
 
@@ -101,37 +89,21 @@ tools/generators/
 
 ### Core rules
 
-- **Scaffolding is generated, never hand-authored.** `pnpm generate:tool
-  <name>` produces a plugin's repeatable 80% — its manifest, patch row,
-  and a typechecking stub. `harness-eng`'s `scaffold`-layer work is
-  confirming and adjusting that output, not writing it from scratch.
-- **One generator in v0.1: tool plugins only.** Hook, UI, and
-  protocol-driver plugins are hand-authored against `dsh-plugin-shapes`'s
-  catalog — their extension-point vocabulary is less stable, so a
-  generator for them doesn't pay back yet. This is a deliberate scope
-  cut, not a gap to fill inline; extending generator coverage is a
-  `planner` Phase-0-scoped decision for this core package, not a build
-  task.
-- **Visibility is split from verification.** The `smoke` layer's headless
-  run is the automated, scriptable, exit-code-gated proof a plugin works
-  — it alone gates the commit. `pnpm dsh web --patch ...`, offered after
-  `smoke` passes so the plugin can be seen loaded live at
-  `127.0.0.1:3080`, is manual and advisory only; it never blocks a layer.
-- **A plugin's shape is a judgment call informed by its intent, its DSL
-  is not.** `harness-eng` decides whether a plugin is a tool, hook, UI,
-  or protocol-driver shape; `dsh-plugin-shapes` supplies the confirmed
-  DSL for whichever shape is chosen. An extension-point name (a `ctx.on`
-  event, a service, a method) not confirmed in that skill or in a
-  freshly re-fetched doc is never invented.
+- **Scaffolding is generated.** `pnpm generate:tool <name>` produces a
+  plugin's manifest, patch row, and a typechecking stub; `harness-eng`
+  confirms and adjusts that output.
+- **One generator: tool plugins.** Hook, UI, and protocol-driver plugins
+  are hand-authored against `dsh-plugin-shapes`, because their
+  extension-point vocabulary is less stable. Extending generator coverage
+  is a `planner` Phase-0-scoped decision for this core package, not a
+  build task.
+- **Visibility is split from verification.** `smoke`'s headless run alone
+  gates the commit. `pnpm dsh web --patch ...`, offered after `smoke`
+  passes (live at `127.0.0.1:3080`), is advisory.
+- **A plugin's shape is a judgment call; its DSL is not.** `harness-eng`
+  picks tool, hook, UI, or protocol-driver; `dsh-plugin-shapes` supplies
+  the confirmed DSL and owns the rule against inventing extension-point
+  names.
 - **A correction stays scoped to its own plugin**, except where it
-  touches something the `join` layer's workspace-wide typecheck depends
-  on — see `hedgehog-dsh-loop`'s Correction Protocol for exactly when
-  `join` re-runs.
-- **Friction logging is a default reflex, not optional housekeeping.**
-  Any DSH breaking change, undocumented behavior, or manifest shape that
-  shifted from what an earlier layer assumed gets `hedgehog friction
-  add`'d the moment it's hit — mid-layer, while the specifics are fresh,
-  not reconstructed from memory afterward.
-- **A wrong layer is fixed at its source** via the Correction Protocol —
-  never a downstream workaround (e.g. don't patch `bundle` to route
-  around a `logic` bug that belongs in `logic`).
+  touches what `join`'s workspace-wide typecheck depends on
+  (`hedgehog-dsh-loop`'s Correction Protocol).

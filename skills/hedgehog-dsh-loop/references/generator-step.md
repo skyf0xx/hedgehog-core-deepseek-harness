@@ -22,17 +22,11 @@ The generator runs before the claim, so its output is already in the
 working tree when `hedgehog claim` snapshots it. `hedgehog verify` then
 commits everything inside `scaffold`'s scope, generated files included.
 
-This changes what `harness-eng`'s `scaffold`-layer work actually is: not
-writing these files from scratch, but confirming the generator's output
-matches the plugin's actual intent and adjusting anything that needs a
-judgment call the generator can't make — then filling in the smoke-prompt
-placeholder with a real one-line task prompt that will exercise the
-plugin end-to-end once `logic` and `wiring` are done. `scaffold`'s own
-`verify` (`node tools/generators/verify-scaffold.mjs {module}`) checks
-the generator's output is well-formed; it does not check the smoke
-prompt is real rather than still the TODO placeholder, so `harness-eng`
-confirms that by inspection before presenting the layer.
-
-If `pnpm generate:tool <plugin-name>` hasn't been run yet for a plugin
-whose intent already exists, that's the first thing to do — not a build
-step to work around by hand-writing the scaffold files.
+`harness-eng`'s `scaffold` work is confirming the generator's output
+matches the plugin's intent, adjusting what needs a judgment call, and
+replacing the smoke-prompt placeholder with a real one-line task prompt
+that exercises the plugin end to end once `logic` and `wiring` are done.
+`scaffold`'s `verify` (`node tools/generators/verify-scaffold.mjs
+{module}`) checks the output is well-formed but not that the smoke prompt
+is still the TODO placeholder, so `harness-eng` checks that by
+inspection before presenting the layer.
