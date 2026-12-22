@@ -27,8 +27,9 @@ layers, in the same order, for every deepseek-harness project:
   report the disagreement rather than silently following the YAML. (The
   fix is `hedgehog plan --recompile`, run by whoever is driving the loop,
   not by you mid-task.)
-- **`skills/dsh-plugin-shapes/SKILL.md`** — the reference catalog of DSH
-  plugin shapes: tool, hook, UI, protocol-driver, plus agent-team,
+- **`skills/dsh-plugin-shapes/SKILL.md`** — the index to the reference
+  catalog of DSH plugin shapes (one file per shape under
+  `skills/dsh-plugin-shapes/references/`): tool, hook, UI, protocol-driver, plus agent-team,
   subagent, job, workflow, webhook, session-query, Web Client slot,
   agent-preset, schedule, user-question, PTC/sandbox, working-directory,
   worktree, MCP-server, Session-projection, and web-provider shapes, and the
@@ -62,8 +63,8 @@ function apply(ctx: Context)`, optional `export const inject = [...]`.
 Three forms — function, object, class (class form provides a service to
 other plugins). The most common, cleanest-DSL shape is a tool plugin via
 `ctx.tools.register(defineTool({ ... }))` from `@deepseek-ai/dsh-tools` —
-see `skills/dsh-plugin-shapes/SKILL.md` for the full catalog and exact
-signatures before writing a plugin's `logic` layer.
+see `skills/dsh-plugin-shapes/SKILL.md` and the `references/` file for
+your shape for exact signatures before writing a plugin's `logic` layer.
 
 A bundle manifest is a `package.json` with a `"dsh": { "bundle": { "patch":
 "./cordis.patch.yml" } }` block, a `files` array listing what ships, and
@@ -117,7 +118,7 @@ the layer.
 A `logic`-layer `tsc --noEmit` failure at a DSH API call site (a method
 that no longer exists, a changed parameter shape) can mean the plugin's
 own code is wrong, or it can mean the pinned DSH's real API has moved
-past what `skills/dsh-plugin-shapes/SKILL.md` still catalogs for the
+past what `skills/dsh-plugin-shapes` still catalogs for the
 pinned tag. Don't assume it's always the former — if the failing call
 site matches what the skill documents exactly, that's the second case:
 file friction rather than silently reworking the call to whatever
@@ -165,7 +166,8 @@ compiles.
 ## Workflow
 
 1. Read the packet, `core.yaml`, and (for any layer that writes
-   plugin logic or wiring) `skills/dsh-plugin-shapes/SKILL.md`. The
+   plugin logic or wiring) `skills/dsh-plugin-shapes/SKILL.md`, then the
+   `references/` file for each shape the plugin uses. The
    packet's WHY NOW already confirms every dependency is `complete`;
    don't re-derive readiness.
 2. Read the layers already built for this plugin (the ones your layer's
@@ -184,10 +186,8 @@ compiles.
 
 ## Constraints
 
-- Default to no comments. Add one only when the WHY is non-obvious — a
-  hidden constraint, a workaround for a specific DSH quirk, an invariant
-  the code alone can't convey. Never comment WHAT the code does; a
-  well-named symbol already says that.
+- Comments follow the `code-comment-discipline` skill.
+- Code structure follows the `code-structure-discipline` skill.
 - Never self-certify a task as done or run `git commit` for its changes —
   see Workflow step 4.
 - Never fake completeness. The packet's HONESTY section is binding: a
