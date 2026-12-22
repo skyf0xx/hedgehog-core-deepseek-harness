@@ -141,20 +141,39 @@ the pin without re-verifying that file first.**
    of scope, never from a snapshot of it.
 
 5. **Bump the pin.** Update `@deepseek-ai/dsh` and `@deepseek-ai/dsh-tools`
-   in `workspace/package.json` (leave `@deepseek-ai/cordis` alone unless
-   the release notes specifically call out a Cordis bump too), then run
-   `pnpm install` inside `workspace/` to regenerate `pnpm-lock.yaml`.
-   Diff the lockfile before trusting it — confirm the version-string
-   changes are the only real content change. An unrelated importer
-   disappearing from the lockfile (e.g. a stale entry for a
-   `plugins/*` directory that no longer exists on disk, since `plugins/`
-   ships with only a `.gitkeep`) is expected pnpm pruning, not something
-   this bump caused — don't chase it.
+   in `workspace/package.json` and in the generator's
+   `template.package.json.tmpl` (its `engines.dsh` range and its
+   `dsh-tools` pin), and match `@deepseek-ai/cordis` to the version the
+   new `dsh` package's peer range names (`npm view @deepseek-ai/dsh@<tag>
+   peerDependencies`). Check the new `dsh` package's `engines.node` and
+   keep the root and workspace `package.json` `engines.node` equal to it.
+   Then delete `workspace/pnpm-lock.yaml` and `workspace/node_modules` and
+   run `pnpm install` inside `workspace/` on that Node version: an
+   existing lockfile keeps stale resolutions of peer packages that older
+   `latest` dist-tags pointed to, and DSH then fails at startup with
+   `does not provide an export named …`. Confirm that every
+   `@deepseek-ai/dsh-*` lockfile entry resolves to the pinned tag, apart
+   from the few shared libraries that carry their own versions.
+   Unrelated importer removals (e.g. a stale `plugins/*` directory that no
+   longer exists on disk, since `plugins/` ships with only a `.gitkeep`)
+   are expected pnpm pruning.
 
-6. **Bump this package's own version**: `npm version patch -m "chore:
-   bump version to %s" --no-git-tag-version` in the repo root (matches
-   the `release` script in `package.json`, run manually here so the
-   version bump commit can be batched with the pin change).
+   Verify against the new pin before merging: scaffold a plugin with
+   `pnpm run generate:tool <name>`, run `verify-scaffold.mjs`, `pnpm
+   --filter <name> exec tsc --noEmit`, `NODE_OPTIONS=--experimental-strip-types
+   pnpm dsh --profile headless --patch plugins/<name>/cordis.yml
+   --dump-config`, and `pnpm --filter <name> build` plus `pnpm --filter
+   <name> pack`; then start the headless profile once without a key and
+   confirm it stops at `MISSING_CREDENTIAL` rather than a plugin import
+   failure. Delete the scaffolded plugin, `workspace/.hedgehog/`, and the
+   generator's `README.md` link afterwards.
+
+6. **Bump this package's own version**: `npm version <patch|minor> -m
+   "chore: bump version to %s" --no-git-tag-version` in the repo root
+   (matches the `release` script in `package.json`, run manually here so
+   the version bump commit can be batched with the pin change). A pin
+   that moves to a new DSH minor line, or a catalog that gains shapes, is
+   a minor bump.
 
 7. **PR and merge**, per this repo's own process (`ARCHITECTURE.md`'s
    "Working on this core" section): a change here is a release of this
