@@ -4,34 +4,16 @@ Open this file when a new plugin starts, before its `scaffold` task can be claim
 
 ## Planning intake (Phase 0, before any build layer)
 
-Run once per new plugin, before that plugin's `scaffold` task can be
-claimed. Always surface this as an explicit question to the user, even
-when confident which answer fits — never infer the answer from the
-plugin's apparent complexity and proceed without asking: mechanical
-intake (name + goal + outcome, fast) or the full BMAD shelf
-(brainstorming → brief → PRD → UX spec, the same procedure
-`full-stack-app`/`pwa-app` run, archived to `.hedgehog/BMAD/`)? A trivial
+Run once per new plugin, before its `scaffold` task can be claimed.
+Ask the user, even when confident which answer fits: mechanical intake
+(name + goal + outcome, fast) or the full BMAD shelf (brainstorming →
+brief → PRD → UX spec, archived to `.hedgehog/BMAD/`)? A trivial
 single-tool plugin usually wants mechanical; a plugin with real ambiguity
-in its hook, UI, or protocol-driver shape can genuinely benefit from
-BMAD's elicitation — that's context for how to phrase the question and
-state a recommendation ("this sounds trivial enough for mechanical
-intake — sound right, or do you want the full BMAD pass?"), not a license
-to skip asking it. The choice is the user's, not fixed by this core.
+in its hook, UI, or protocol-driver shape benefits from BMAD's
+elicitation. State a recommendation and let the user choose.
 
-Ask it as its own distinct, dedicated prompt — a yes/no or
-multiple-choice tool call, not folded into the same turn as any other
-question (e.g. confirming the plugin's name, the mechanical path's next
-step). End the turn there and wait for the user's actual answer before
-starting either path; do not proceed to any step of either path in the
-same response that states the question.
-
-**Anti-pattern:** stating a recommendation and continuing in the same
-turn — "Let's do mechanical intake since this is trivial — now, what
-should we call the plugin?" — does not satisfy "surfacing it as an
-explicit question," even though it names both options and states a
-recommendation. Mentioning the choice is not the same as asking it: the
-turn must end on the question alone, with intake work starting only
-after the user replies.
+Ask it as its own prompt (a yes/no or multiple-choice tool call), alone
+in its turn, and wait for the answer before starting either path.
 
 **Mechanical path:**
 
