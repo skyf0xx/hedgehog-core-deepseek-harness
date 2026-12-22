@@ -45,7 +45,14 @@ deleted tombstone), `listTasks(caller)`, and `updateTask(caller, request,
 signal?)` (compare-and-set against an expected revision). Both writes can
 throw `TEAM_TASK_PERSISTENCE_UNCONFIRMED` when the task is visible but its
 durability is unknown — read it back before retrying. New Sessions default
-to Team mode off. `TeamTaskView` carries `ownerId` and, for owners named at
+to Team mode off. A task is claimable only while pending and when every
+dependency is complete; a rejected claim reports a non-pending status or
+unfinished dependencies as `TEAM_TASK_BLOCKED` (ownership checks run
+first). A corrupt task-board projection rejects reads and mutations with
+`TeamError` `TEAM_STATE_CORRUPT` while Team mode can still be switched.
+Pending and in-progress tasks report advisory write-scope overlap
+warnings against other in-progress tasks; completed and deleted tasks
+report none, and warnings never block. `TeamTaskView` carries `ownerId` and, for owners named at
 assignment, `ownerName`; display `ownerName ?? ownerId`.
 
 **Honesty note:** the exact field shapes of `CreateTeamTaskRequest` and

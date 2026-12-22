@@ -42,14 +42,29 @@ it ignores. Bump `stateVersion` when state fields or fold semantics change.
 A unit without `wire` is host-only; a client-visible unit declares its key
 on `SessionProjectionMap` and supplies `wire: { viewSchema, view, summary? }`.
 Read your own unit's state with `handle.stateOf(session)` (or a bound
-`handle.readerFor(session)`), not by calling `snapshot()` first —
-`snapshot(session, keys?)` computes only the units it returns, and the
-registry's `cachedSnapshot` is deprecated. `handle.dispose()` (or fiber
-disposal) releases one reference; the handle stays readable afterwards, and
-`checkpoint(session)` keeps a released unit's last row for existing
-Sessions. `onChanged(listener)` fires per changed key, and
-`onEventChanged(listener)` once per committed event after every unit was
-driven.
+`handle.readerFor(session)`), not by calling `getProjections()` first.
+`getProjections(subject, keys?)` is the synchronous hot read of
+client-visible values: it returns a `ProjectionSnapshot` (`asOfSeq`,
+`values`, `meta` per key folded or decoded with `seq`, `stateVersion`,
+`registered`, and `error`, and `error?`) and computes only the keys it
+names; `snapshot(session, keys?)` and `snapshotData(data, keys?)` are
+deprecated forwards to it, and `cachedSnapshot`, `checkpoint`, `restore`,
+`hydrate`, and `evaluateState` do not exist. `getProjectionsFromCache(header,
+keys?, { acceptLowerFormatVersion? })` is the zero-I/O read of stored rows.
+A unit whose `apply` throws stops for that Session at the prefix it
+accepted: `getProjections()` serves that prefix with `meta[key].error` set
+and the thrown value as `error` instead of throwing, while
+`handle.stateOf(session)` throws it. The registry injects `sessionData`
+(which holds the State Map beside the Event Log and advances every
+registered state on each committed event, warning once per failed key with
+`state "<key>" stopped at seq <n>`) and does not activate without that
+provider. `handle.dispose()` (or fiber disposal) releases one reference;
+the handle stays readable afterwards, and a released key stays readable at
+its frozen `seq` with `registered: false` until it registers again.
+`onChanged(listener)` fires per changed key, and `onEventChanged(listener)`
+once per driven event after every unit was driven; each change frame
+carries the log watermark its values reflect, and a client-visible unit is
+published once on its first driven event.
 
 **Honesty note:** the example's Zod import and its `SessionEvent` narrowing
 on `event.type` follow the doc's `ProjectionDefinition` (`stateSchema:

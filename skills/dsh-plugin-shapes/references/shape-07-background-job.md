@@ -57,6 +57,10 @@ list pull sources (`JobOutputSource`, the subprocess `readFrom` family)
 that the registry pumps into the ring on its own cadence — a producer
 using pull sources folds nothing into `done`.
 
+`JobOutcome` and the settled `JobView` carry an optional `exitCode`, the
+exit code of the process a producer ran; a nonzero code on a `completed`
+job means the command reported failure while the job itself finished.
+
 **Session lifecycle records (`dsh-v0.2.1-alpha.3`).** Owned jobs publish
 log-only `job/registered` and `job/settled` records in their original owner
 Session, paired by the globally unique `jobId`; `JobRegisteredData` carries

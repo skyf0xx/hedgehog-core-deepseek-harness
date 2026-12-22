@@ -20,7 +20,7 @@ itself own — waits for the owning declaration's lifetime with
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 
 type HeaderActionProps = PropsRuntime<'conversation.session.header.actions'>
 
@@ -49,11 +49,25 @@ an `entryKey`; the matching cell renders), `chain` (each entry supplies
 `hoc` (layers addressed by required `id` and optional `key` nest around the
 owner's content, lowest `order` outermost; each receives the owner props
 plus the next inner layer as `children` and renders it at most once — a
-layer that omits it replaces everything inside. A layer without `key` is a
-wildcard; one with `key` applies only when the owner dispatches that
-`entryKey`. A layer that wraps `children` must not create a box of its own
-— use `display: contents` — and a crashed layer reports its error and
-renders its `children`; see `slots.md`'s "Hoc layers").
+layer that omits it replaces everything inside, including the children
+outlet. A layer without `key` is a wildcard; one with `key` applies only
+when the owner dispatches that `entryKey`. The renderer wraps the inner
+content of a layer that renders `children` in one
+`[data-slot-children="<slot>"]` outlet, even when it is empty, and the
+owner's content sits directly inside `[data-slot="<slot>"]` when no layer
+applies. Both outlets are `div`s (`span`s for `inline: true`) with
+`display: contents`, so child and sibling selectors still see them. A layer
+that wraps `children` must not create a box of its own; a crashed layer
+reports its error and renders its `children`; see `slots.md`'s "Hoc
+layers"). A `list` outlet has one direct `[data-slot-item]` child per
+selected `id`'s winning registration, even under `only`; a winner that
+returns `null` leaves an empty item, and an unmatched `only` renders the
+owner's `fallback` directly in the outlet. A registered Component Factory
+adds a `[data-slot-factory]` root (and `[data-slot-factory-children]` for a
+caller-selected local), and `data-plugin` names the package supplying the
+rendered content (`slots.md`'s "Which package supplies the rendered
+content?"). Count these attributes' elements, not DOM depth, in selectors.
+
 **Scope** (also fixed per slot): `root` (one instance), `session-maybe`
 (inherits the surrounding Provider binding but stays renderable without
 one; Session values optional), `session` (requires a resolved surrounding
@@ -73,7 +87,12 @@ from a declared `locale` namespace, and — for a `chain` slot — the elected
 model objects stay in the `apply` closure and are projected into
 callbacks or observable sources passed through `inject`. Framework-wide
 standard props available by scope include `useSessions`,
-`useSessionStatus`, `useSessionRetainInfo`, `useSessionAccess`,
+`useSessionStatus` (from `ui-session-status`), `useSessionRetainInfo`,
+`useSessionAccess`, `useDocumentPortal` and `useDocumentViewport` (every
+mounted scope), `useMediaQuery(query)` and `useMobile()` (every scope; a
+plugin whose components read either injects `uiResponsive`), `useTheme(selector)`
+(every scope; a plugin whose components read it injects `theme`, drops any
+private theme source, and branches on `active.colorScheme`),
 `useWorkspaces`, `useWorkspaceAccess`, `useRemoteAccess` (the `global`
 resource), `usePanelInfo` (every scope), and — for `session`/`session-maybe` — `sessionId`,
 `useSession`, `useProjection`, `useAccess` (the bound Session's answer), `useConversation`, `useInput`,
@@ -98,6 +117,8 @@ root [AppFrame]
       │     ├─ conversation.session.header.lineage
       │     ├─ conversation.session.header.actions
       │     ├─ conversation.session.header.utilities
+      │     │  └─ id=session-panel [SessionPanelToggle]
+      │     │     └─ conversation.session.panel.activity.icon [keyed, inline]
       │     ├─ conversation.session.header.views.actions
       │     └─ conversation.session.header.corner
       └─ calls Factory: conversation.content
@@ -106,12 +127,24 @@ Factory: conversation.content [ConversationContent]
 ├─ conversation.session [ConversationSession / DefaultConversationViews]
 │  └─ conversation.view
 │     ├─ id=chat [ChatView]
-│     │  ├─ conversation.chat.text-interaction [list]
+│     │  ├─ conversation.chat.text-interaction [keyed]
+│     │  │  └─ key=quote [QuoteSelectionAction]
+│     │  │     └─ conversation.chat.selection-actions [list]
 │     │  ├─ conversation.chat.markdown.fence [hoc, keyed by fence language]
+│     │  ├─ conversation.chat.aside [SessionPanel]
+│     │  │  ├─ conversation.session.panel.section [list]
+│     │  │  │  └─ id=environment [EnvironmentSection]
+│     │  │  │     └─ conversation.session.panel.environment.row [list]
+│     │  │  ├─ conversation.session.panel.section.actions [keyed]
+│     │  │  ├─ conversation.session.panel.activity.item.status [keyed, inline]
+│     │  │  ├─ conversation.session.panel.activity.item.details [keyed]
+│     │  │  ├─ conversation.session.panel.activity.item.content [keyed]
+│     │  │  └─ conversation.session.panel.activity.item.actions [keyed, inline]
 │     │  └─ conversation.chat.flow [ChatFlow]
 │     │     └─ conversation.chat.node [ChatNodeSeat dispatch]
 │     │        ├─ key=user [UserMessageNodeView]
 │     │        │  ├─ conversation.chat.user.before [chain]
+│     │        │  ├─ conversation.chat.user-actions [list]
 │     │        │  └─ calls Factory: conversation.chat.user.content
 │     │        ├─ key=steering [UserMessageNodeView]
 │     │        │  └─ calls Factory: conversation.chat.user.content
@@ -137,6 +170,7 @@ Factory: conversation.content [ConversationContent]
 │  └─ conversation.plan-review.actions
 ├─ conversation.composer.bar [InputBar]
 │  ├─ conversation.input.attachments
+│  ├─ conversation.input.placeholder
 │  ├─ conversation.input.permission
 │  ├─ conversation.input.plan
 │  ├─ conversation.input.model
@@ -171,7 +205,7 @@ Factory: conversation.chat.reasoning.content [ReasoningContent / MarkdownText]
 `conversation.chat.markdown.fence` (a `hoc` slot keyed by fenced code-block
 language — a layer registered with `key: '<language>'` wraps only that
 language's code blocks, and a block with no matching layer renders as an
-ordinary code block), `conversation.chat.text-interaction` (a `list`), and
+ordinary code block), `conversation.chat.text-interaction` (now a `keyed` slot whose `key=quote` entry owns the `conversation.chat.selection-actions` list), and
 `conversation.chat.user.before` (a `chain` under the `key=user` node, which
 is now dispatched separately from `key=steering`); `conversation.hero.frame`
 is a `hoc` around the empty-Session hero. Each key's owner props are in the
@@ -221,6 +255,32 @@ a `context` branch. On macOS Desktop, a custom overlay covering a draggable
 header declares its region (`data-window-drag-exclude` on its visible
 viewport, or `data-window-drag-controls` on a control container); interactive
 controls elsewhere do not get `no-drag` automatically.
+
+**Session panel, General Settings groups, and other extension points
+(`slots.md`, `ui-settings/README.md`).** The Session panel's extension
+positions are in the hierarchy above (`conversation.session.panel.section`
+list, `conversation.session.panel.activity.*` keyed slots, and the keyed
+`conversation.session.panel.activity.icon` under the panel toggle);
+`packages/client/ui-session-panel/README.md#contribute-a-section` owns
+them. There is no `conversation.session.panel.indicator` slot: running work
+reaches the toggle through `ctx.sessionPanelActivities.register(activity)`
+(`id`, `title()`, `observe(sessionId)`, and optional fields), whose
+16px glyph registers under `conversation.session.panel.activity.icon` with
+`key: <source id>`. General Settings declares the root-scoped
+`settings.general.group` list (registration options `id`, localized
+`label`, `order`); each group owns the child list
+`settings.general.group.<id>.item`, a custom group declaration-merges its
+exact child key into `SlotMap`, and the default Preferences group keeps
+`settings.general.item`. A replacement of a built-in General Settings row
+targets that row's group item slot, selected by slot name and not by a
+`groupId` property. A plugin's own settings page registers a
+`settings.section` entry. A `conversation.hero.brand.mark` occupant
+receives only `{ size }` and the `contextMenu.button` Factory takes
+`size?: 'sm' | 'row'`; neither accepts a `className`. A
+`conversation.chat.node` renderer reads `usePresentation` from its props,
+and `ConversationViewRequest.focus` is a kind-tagged `ConversationFocus`
+(`{ kind: 'tool-call', callId }` or `{ kind: 'request', turn, step }`)
+that a View Definition lists in `accepts`.
 
 **Reasoning body text fields (`dsh-v0.2.1-rc.4`).** A contribution to
 `conversation.chat.reasoning.body` receives the model output in `rawText`;
@@ -292,9 +352,14 @@ calls to open content: `openResource(address, options?)` for a
 throw for an address/kind nothing claims (a wiring mistake, not a user
 error). `openResource` also takes a `destination` option (`'sidebar'` or
 `'float'`) that settles the resource in the active docked pane or a new
-floating panel, revealing or moving an existing copy. `close`, `hide`
+floating panel, revealing or moving an existing copy. `openContent(kind, content, options?)` opens transient viewer input in a
+registered tab kind (an optional key identifies the content in that Session
+and a destination selects the sidebar or a float; Session switches retain
+the body, and layout recovery closes tabs whose content cannot be
+reconstructed after a reload). `close`, `hide`
 (close a floating tab or collapse its docked column), `active`,
-`isExpanded`, `toggleExpanded`, `focus`, `split`, `float`, and `dock` are
+`isExpanded`, `toggleExpanded`, `isFullscreen`, `enterFullscreen`,
+`exitFullscreen`, `focus`, `split`, `float`, and `dock` are
 the other confirmed methods, all requiring a mounted Session surface for
 writes. Layouts are saved per Session in browser-local state.
 
@@ -343,7 +408,7 @@ import type {} from '@deepseek-ai/dsh-client-resources/client'
 
 interface NoteView { readonly title: string; readonly updatedAt: string }
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface ResourceProtocolMap { note: NoteView }
 }
 

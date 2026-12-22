@@ -74,6 +74,30 @@ Session activation answers **`schedule/resolve-agent`** (waterfall,
 `(sessionId, next) => Promise<Agent>`; `next()` uses the Web Session
 controller).
 
+**Source delivery (`schedule.md`'s "Source instances",
+`packages/schedule/schedule/README.md#source-delivery`).**
+`ctx.schedule.submit(id: ScheduleId, candidate: AutomationCandidate):
+Promise<void>` delivers an observation (`candidate.text`) to an existing
+active task without consuming its scheduled occurrence. It is a local
+service method, not a Remote method, and a producer is an ordinary class
+that receives a submission callback; build it inside the owning
+`ctx.effect`, capturing `ctx.schedule` there, and return a disposer that
+stops observation and drains outstanding calls. The promise resolves when
+the Session inbox write and the task receipt are both persisted, not when
+the model responds. The delivery appends the task's unchanged reminder
+framing plus `source_input_json` (treated as observed data, not
+instructions). Rejections: `SOURCE_TASK_UNAVAILABLE` (no such task),
+`SOURCE_TASK_INACTIVE` (paused or ended), `SOURCE_TASK_BUSY` (executing,
+inside the per-target minimum interval, or recovering a previous delivery;
+the candidate is neither consumed nor queued), `SOURCE_INPUT_TOO_LARGE`
+(`JSON.stringify(candidate.text)` over 10 MiB), `SOURCE_CLOSED`,
+`SOURCE_TASK_RECEIVER_UNAVAILABLE` (Schedule not ready or stopping), and
+Cordis `INACTIVE_EFFECT` for a disposed caller. A failure can follow inbox
+acceptance and `submit` never retries. Timed, manual, and source
+deliveries share the 60-second per-task floor, so a source that publishes
+at the floor can postpone a timed occurrence indefinitely; bound the
+producer's rate.
+
 **Delivery semantics a plugin must not assume away:** one Host timer drives
 active tasks; each delivery appends the prompt to the target Session's inbox
 and records a receipt (`scheduledAt`, `deliveredAt`, `messageId`,

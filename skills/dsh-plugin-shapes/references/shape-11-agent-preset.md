@@ -22,7 +22,8 @@ and eagerly loads a definition; returns a disposer — "the declaring plugin
 owns it"; activation failure stays visible in the roster rather than
 throwing), `list()` (every declared preset including activation
 failures), `remoteExportList()` (the selection roster — current presets,
-each marked when it is the default; `@Remote`, for the Web chooser),
+each marked when it is the default; `@Remote`, for the Web chooser; throws
+`agent-preset/no-default` when `id` is omitted and no default is configured),
 `resolve(id?)` (resolve an identity without starting an Agent),
 `readDocument(agentPreset)` (a declaration's child-plugin list as YAML,
 view-only), `mount(ctx, id?)` (bind an unpublished Agent to the current
@@ -35,9 +36,13 @@ service scoped inside an Agent's isolated preset group),
 `inspectCompositions(ctx?)` (synchronous; detached module references and
 isolation diagnostics for every retained revision, or only the exact
 revision the given Agent joined; no match returns an empty list),
-`recompose(ctx, id)` (rebind a blank Agent — the caller owns the
-blank-session check), `select(agent, agentPreset)` (select a preset before
-a session's first turn), `acquireScope(id?)` (a disposable revision lease
+`recompose(ctx, id)` (rebind an Agent whose preset can still change — the
+caller owns that check), `select(agent, agentPreset)` (select a preset
+while no turn is running and none has started under the Session's recorded
+preset; a Session that records no preset stays selectable, and a fixed
+preset throws `agent-preset/locked`), `remoteComposedPreset(agent)`
+(`@Remote`; the preset a live Agent is composed under, which its log may
+not record yet, or `null`), `acquireScope(id?)` (a disposable revision lease
 for cold transcript presentation), `compositionInventory()` (plugin
 rows without creating an Agent), and `presetForSession(session): string |
 null` (the preset recorded for a Session, including one no longer in the
