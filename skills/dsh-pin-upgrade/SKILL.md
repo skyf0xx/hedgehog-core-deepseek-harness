@@ -86,12 +86,13 @@ the pin without re-verifying that file first.**
    a claim this skill is on the hook for — step 4 is what closes it out,
    via the owning doc identified in step 2.
 
-4. **Re-verify `dsh-plugin-shapes/SKILL.md` against the new tag's own
-   docs — using that file's citation list, read live, not a copy pasted
-   into this step.** Open `dsh-plugin-shapes/SKILL.md` and read its
-   "Verified against DSH tag" section: it names every doc file its
-   catalog currently draws from, split by which shapes/sections each doc
-   backs. Build your fetch list from that reading, plus:
+4. **Re-verify `dsh-plugin-shapes` against the new tag's own
+   docs — using its citation list, read live, not a copy pasted
+   into this step.** Open `dsh-plugin-shapes/SKILL.md` and every file under
+   `dsh-plugin-shapes/references/`, and read the "Verified against DSH tag"
+   statement plus each file's doc citations: together they name every doc
+   file the catalog currently draws from, split by which shapes/sections
+   each doc backs. Build your fetch list from that reading, plus:
    - any doc file step 2 identified as the owner of a release-note item,
      even when `dsh-plugin-shapes` doesn't cite it yet, and
    - the new tag's own release notes, always, regardless of what
@@ -186,4 +187,5 @@ the pin without re-verifying that file first.**
   scope from a memory of which files used to matter.
 - Don't let step 4's fetch list be a fixed list of filenames, in this
   file or in your own head. Re-derive it from `dsh-plugin-shapes/SKILL.md`'s
-  current "Verified against" section on every run.
+  current "Verified against" statement and the citations in its
+  `references/` files on every run.
