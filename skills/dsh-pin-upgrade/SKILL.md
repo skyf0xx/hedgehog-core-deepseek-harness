@@ -113,7 +113,7 @@ that file before bumping the pin.
    minor bump.
 
 7. **PR and merge** per `ARCHITECTURE.md`'s "Working on this core". The
-   repo disables GitHub squash-merge, so use `gh pr merge --merge`, after
+   repo disables GitHub squash-merge, so use `gh pr merge --rebase`, after
    CI passes.
 
 ## Scope
