@@ -52,27 +52,53 @@ complete list on every request. Nothing in the tool plugin's own body
 changes either way — don't try to opt into or detect this from the
 plugin; it's the adapter's and Session's concern.
 
-**Conditional activation (`dsh-v0.2.2-rc.3`, `tools.md`'s "Conditional
-activation").** `ctx.tools` is `ToolsService`, and `register(definition,
-options?)` takes an optional `ToolRegistrationOptions` whose `when(context)`
-decides, once per proposed step, whether the tool is declared to the model
-and callable in that step's batch (PTC subcalls included). `context` is a
-`ToolActivationContext`: `agent`, the step's captured `modelSelection`
-(`provider`, `model`, optional `reasoningEffort`), and a `signal` an async
-condition must observe. Omitting `when` enables the tool; returning `false`
-hides it from declarations and dispatch; a rejection fails step
-preparation, recorded on the turn as `TOOL_ACTIVATION_FAILED`. A condition
-must not mutate registrations or start tool work:
+**Per-Agent tool availability (`tools.md`'s "Tool registries, roots, and
+model steps", `packages/core/tools/README.md`).** `ctx.tools.register(
+definition)` takes the definition only; there is no `when` option, no
+`resolve()`/`executable()`, and no `TOOL_ACTIVATION_FAILED`. A tool that
+only some Agents should see lives in an `AgentToolRegistry` (exported with
+`NativeToolRegistry` and `ToolStep` from `@deepseek-ai/dsh-tools/pipeline`)
+that the plugin includes in `ctx.tools`; `set(agent, names)` replaces the
+registered tool names that Agent sees (an empty list hides every tool,
+an unregistered name throws). Call it when the Agent is created or
+resumed, at load for `ctx.agents.list()`, when the state the condition
+reads changes, and on `agent-preset/selected`. Each model step captures
+`ctx.tools.getAll(agent)` as a `ToolStep` before it starts, so a change
+applies from the next step:
 
 ```ts
-ctx.tools.register(defineTool({ /* ... */ }), {
-  when: ({ modelSelection }) => modelSelection.provider === 'deepseek-official',
-})
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
+
+export const inject = ['tools', 'agents']
+
+export function apply(ctx: Context) {
+  const registry = new AgentToolRegistry()
+  ctx.effect(() => registry.register(defineTool({ /* ... */ })), 'my-tool')
+  ctx.tools.include(registry)
+  const sync = (agent: Agent) => {
+    registry.set(agent, agent.model.current()?.provider === 'deepseek-official' ? ['my-tool'] : [])
+  }
+  for (const agent of ctx.agents.list()) sync(agent)
+  ctx.on('agent/created', ({ agent }) => { sync(agent) })
+}
 ```
 
-A call outside a model step (no `ResolvedToolSet`) cannot reach a
-conditional registration — `ctx.tools.executable()` excludes it — so keep a
-tool unconditional when other plugins call it programmatically. A tool body
+The unscoped view (no Agent) lists every registered tool, and a call
+without an Agent reaches the tool body, which checks `exec.agent` when it
+needs one. `ctx.tools.restrict({ deny })` accepts a name nothing offers
+yet. Registration rules: a duplicate name in one scope, a name an
+inclusion in the scope already offers, and the reserved `run_code` name
+fail (`ToolCompositionError`, `INVALID_TOOL_COMPOSITION`). A root registry
+that is unloaded fails lookups as `ToolRegistryUnavailableError`
+(`TOOL_REGISTRY_UNAVAILABLE`). `ToolDefinition` also carries an optional
+`host` mode (`'bound'`, `'explicit'`, `'independent'`; omitted means the
+tool runs only on the local host and a call targeting another host fails
+as `HOST_UNSUPPORTED`) and a `guidance` system-prompt section that
+`tools.md` marks discouraged for new tools: describe a new tool in its
+schema and parameter descriptions instead.
+
+A tool body
 whose composition or call lacks a required Agent, service, or open turn
 throws `ToolContextUnavailableError` (`TOOL_CONTEXT_UNAVAILABLE`); a thrown
 `HarnessError` records its `name` and `code` as the result's structured

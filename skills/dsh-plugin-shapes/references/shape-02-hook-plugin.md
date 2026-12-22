@@ -48,6 +48,15 @@ ctx.on('event-name', (payload) => {
 })
 ```
 
+Listener failure and removal semantics (`upgrade-guide/v0.2.3-alpha.3`):
+`ctx.emit()` runs every listener, then throws one `AggregateError`
+(`.errors` in listener order) when any threw synchronously; a listener's
+returned promise that rejects is logged at error level through that
+listener's logger instead of escaping. A listener unregistered before its
+turn in an active dispatch no longer runs, in every dispatch mode; a
+`waterfall` chain continues at the next listener. Handle your own errors
+inside the listener.
+
 Emission pattern (a plugin can emit its own events, not just consume
 framework ones):
 ```ts
@@ -110,17 +119,20 @@ export function apply(ctx: Context) {
 **Tool-interception waterfalls — confirmed per `docs/subsystems/tools.md`.**
 `events.md` lists only the framework-level events above; the tool
 pipeline's own events live in `tools.md`'s generated `tools/*` section.
-`ctx.tools.execute(input: ToolBatchInput)` delegates a raw model-call batch
-to the nearest scoped `ToolExecutor` (native or PTC, contributed through
-`ctx.tools.setExecutor()`). The built-in executors pass each parsed call to
-the shared `ToolExecutionPipeline`, which runs it through
-`tools/pre-execute` → registered monotonic guards → `tools/execute` →
-content projection → `tools/post-execute` → optional `finalizeContent` →
-`tools/result`. All four hook points below are scope-filtered: an
-agent-scoped listener sees only that agent's calls. A custom executor
-owns its own execution, so these hooks fire only where it uses the shared
-pipeline; implementing a `ToolExecutor` is executor authoring, not a hook
-plugin — read `tools.md`'s "Executors and raw call batches" first.
+`ctx.tools.execute(input: ToolBatchInput)` runs a complete raw
+model-call batch against the entries of the Agent's selected root
+`ToolRegistry` (native or PTC, selected through `ctx.tools.setRoot()`; a
+registry owns no batch execution). Every parsed call goes through the
+shared `ToolExecutionPipeline`, which runs it through `tools/pre-execute`
+→ registered monotonic guards → `tools/execute` → content projection →
+`tools/post-execute` → optional `finalizeContent` → `tools/result`. All
+four hook points below are scope-filtered: an agent-scoped listener sees
+only that agent's calls. Each `ToolExecution` carries the `definition`
+its call resolved, so a policy reads `exec.definition` instead of looking
+the name up again through `ctx.tools.get()`; `host` is the call's
+execution target (undefined for the local host). Implementing a root
+registry is registry authoring, not a hook plugin — read `tools.md`'s
+"Tool registries, roots, and model steps" first.
 
 - **`tools/pre-execute`** (waterfall) — `(exec: ToolExecution, next) =>
   Promise<PreToolDecision>`. Allow, deny, cancel, or ask before dispatch;

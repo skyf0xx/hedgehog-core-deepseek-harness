@@ -66,14 +66,22 @@ Agent[]` (every live agent, registration order), and
 `turnBoundaryOf(session): TurnBoundaryProjection` (the Session's recorded
 `openTurnStartSeq`, `lastStepStartSeq`, `lastStepBoundary`, and `lastTurn`,
 without a live Agent; don't mutate the returned value).
+`createFromData(data: SessionData, options: CreateAgentFromDataOptions):
+Promise<AgentHandle>` builds an agent on writable Session data the caller
+acquired from `ctx.sessionData` (`options.mode` is `create` for new data,
+`restore` for opened stored data); the registry owns `data` from the call
+on and closes it on every failure and at agent teardown. A fork passes
+`seed` plus `parentSource: { sessionId, endSeq }`, the parent whose first
+`endSeq` stored events the seed reproduces.
 `CreateAgentOptions` carries no parent field: the caller Context owns the
 returned handle's lifetime, and subagent ancestry belongs to Shape 6's
 subagent tree. `ctx.agentLoop` (`AgentLoop`, a separate confirmed
-service — `inject = ['agentLoop']`) is the concrete factory these calls
-delegate to, with its own `create(id, options, meta)`, `createAgent(ownerCtx,
-options)`, and `resume(ownerCtx, options)` — reach for `ctx.agents.create`/
-`resume` first; use `ctx.agentLoop` directly only when a plugin is
-implementing agent creation itself rather than requesting it.
+service — `inject = ['agentLoop']`) registers the factory these calls
+delegate to; its only public creation method is `create(id, options,
+meta)`, a convenience over `ctx.agents.create`. `createAgent`, `resume`,
+and `createFromData` are private to the loop and the declarative `agents`
+config is gone, so create and resume through `ctx.agents` from the
+owning Context.
 
 **Honesty note:** `register(agent)`, `enter(agent)`, and
 `announce(agent, source, signal?)` are also confirmed methods on

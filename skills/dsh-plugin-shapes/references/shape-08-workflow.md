@@ -24,6 +24,12 @@ call), `workflow/agent-start` / `workflow/agent-end` (paired by
 — which deliberately omits the result value in its payload
 (`WorkflowResultInfo`), per the doc's own note.
 
+`WorkflowResult.errorCode` (a `WorkflowErrorCode`) reports the fatal
+`WorkflowError` that ended an `error` run; it is absent when the script's
+own exception or the engine runtime ended it. The `workflow` tool fails
+with that code (such as `AGENT_CAP`), with `RUN_FAILED` for an `error`
+run without one, and with `CANCELLED` for a cancelled run.
+
 **Honesty note:** `WorkflowStartRequest`, `WorkflowRun`, and the script
 language itself (what a workflow script's body can actually contain
 beyond `agent()`, `log()`, and `phase()` calls) are not covered by this

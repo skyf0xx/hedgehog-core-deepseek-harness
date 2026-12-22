@@ -29,10 +29,13 @@ export function apply(ctx: Context) {
 
 Confirmed methods: `create(agent: Agent, request?: CreateWorktreeRequest,
 signal?: AbortSignal, onPhase?: (phase: CreateWorktreePhase) => void):
-Promise<CreatedWorktree>` — `onPhase` receives `'prepare'` and `'checkout'`
-before each stage and must not throw — pins the requested local
-revision before allocating the checkout (never fetches missing objects,
-never copies staged/unstaged/untracked/ignored files from the source
+Promise<CreatedWorktree>` — `onPhase` receives `'fetch'` (only when the
+request asks for it), `'prepare'`, and `'checkout'` before each stage and
+must not throw — pins the requested local
+revision before allocating the checkout (a request with `fetch: true`
+requires `from` to be `refs/remotes/<remote>/<branch>` of a configured
+remote and fetches only that branch, without tags; it never fetches other
+objects, never copies staged/unstaged/untracked/ignored files from the source
 checkout), fails if the branch name or checkout path already exists, and
 only switches the calling Session's working directory after Git setup
 succeeds. `CreatedWorktree` carries `path` (canonical absolute checkout
@@ -43,6 +46,24 @@ destination and the shared Git administration directory — this shape
 doesn't grant new write permissions, it only requires them to already be
 in place.
 
+`enter(agent, request: { name }, signal?): Promise<EnteredWorktree>` moves
+the Session into an existing registered worktree inside the pool of the
+checkout it works in (`path`, optional `branch`, and `repositoryRoot`, the
+checkout `exit` returns to); a missing name, an unregistered directory, or
+a link leaving the pool fails with `WORKTREE_NOT_FOUND`, and entry changes
+neither Git state nor files and is recorded in the Session log (archiving
+never removes a checkout the Session only entered). `exit(agent, signal?)`
+returns the Session from the recorded worktree containing its current
+directory to the checkout it created or entered from (the checkout and
+branch remain; nested worktrees exit one level at a time;
+`WORKTREE_NOT_ENTERED` when no recorded worktree contains the directory).
+The shipped `enter_worktree` tool calls `enter` first for a named request
+without a start revision and `create` only on `WORKTREE_NOT_FOUND`;
+`exit_worktree` calls `exit`. Failures throw `WorktreeError` with a
+`WORKTREE_*` code (`WORKTREE_INVALID_ARGUMENT`, `WORKTREE_UNAVAILABLE`
+after disposal); a failure after allocation keeps the wrapped error's
+`name` and `code`, and cancellation stays an `AbortError`.
+
 `restore(agent, request: RestoreWorktreeRequest, signal?, onPhase?):
 Promise<RestoredWorktree>` checks a removed worktree out again at its
 recorded `path` from its `branch`, or recreates the branch at `baseCommit`
@@ -51,8 +72,8 @@ recovered, an existing directory fails, and the calling Session's working
 directory doesn't change. The service records each creation in the Session
 log and, when the creating Session is archived, removes a clean,
 unreferenced checkout (branches and commits remain; its `retainOnArchive`
-setting keeps every checkout). `cleanupOf(session, revision)` reads an
-archive cleanup's `WorktreeCleanup` (`revision`, `status`: `scheduled`,
+setting keeps every checkout). `cleanupOf(sessionId, revision)` reads an
+archive cleanup's `WorktreeCleanup` (reading neither loads nor resumes the Session) (`revision`, `status`: `scheduled`,
 `retained`, `removed`, or `failed`), and **`worktree/cleanup`** (emit,
 `{ sessionId, path, cleanup }`) fires at admission and at settlement.
 

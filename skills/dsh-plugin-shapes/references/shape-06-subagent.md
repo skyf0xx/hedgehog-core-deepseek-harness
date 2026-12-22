@@ -86,9 +86,19 @@ member of the sender's tree, across branches; a running target receives it
 at its next step, an idle one starts a turn, a cold one resumes),
 `interrupt(targetSessionId, authority)` (authority `{ kind: 'user' }` — a
 trusted host operation — or `{ kind: 'ancestor', agent }`),
-`listDescendants(rootSessionId, signal?)`, `drainDescendants(parents)`
-(whole-tree teardown for the given live roots), and
-`registerProvider(provider)` / `getProvider(name)`. `listChildren`,
+`capacityOf(caller)` (`SubagentCapacity`: `running` occupied slots,
+including starting, resident, and stopping children and excluding the
+root, and the configured `limit`; observing it reserves nothing, and
+`running` may exceed `limit` after the limit is lowered;
+`ctx.subagents.maxActiveSubagents` reads the current limit),
+`selectModel(childId, selection, authority, signal)` (records a durable
+continuable child's complete `ModelSelection` for future steps without a
+message or a user-default change; authority is `{ kind: 'user' }` or an
+exact live ancestor, and the receipt follows the persistence barrier;
+`PERSISTENCE_UNCONFIRMED` means the choice may have changed with unknown
+durability), `listDescendants(rootSessionId, signal?)`,
+`drainDescendants(parents)` (whole-tree teardown for the given live
+roots), and `registerProvider(provider)` / `getProvider(name)`. `listChildren`,
 `waitForChildren`, `drainChildren`, and the provider-name `list()` don't
 exist at this tag; a parent's direct children are
 `observation.projections?.values.subagentCatalog` on
@@ -104,7 +114,13 @@ cancellation rejects the whole listing. Don't use it as a complete
 Session-tree walk; `ctx.sessionQuery`'s `traceSession` (Shape 9) is the
 ancestry/descendant tracer. A plugin that implements its own backend
 (rather than delegating to a built-in one) implements `SubagentProvider`
-and calls `registerProvider` — the doc names this contract but its full
+and calls `registerProvider`. A provider declares `continuable: true` to
+run children as local continuable Agents (the continuation manager owns
+identity, history selection from `inheritsParentContext`, composition,
+creation, prompt delivery, cold resume, and disposal, and `start` is
+never called), or implements `start` for a single external execution;
+one that does neither is rejected with `UNSUPPORTED_CAPABILITY`. The
+doc names this contract but its full
 method-by-method shape lives in `docs/subsystems/subagent.md`'s "The
 provider contract: `SubagentProvider`" section; re-read that section
 directly before implementing one rather than working from this summary.
@@ -145,6 +161,14 @@ carrier by the subagent tree root, so a root-scoped listener sees every
 activation in its tree, not only its direct delegations.
 
 **`ctx.subagentModelSelection`** (`SubagentModelSelectionConfig`, same doc)
-is a Host settings owner that records Session authorization before the
-first model request. Its generated section lists no plugin-callable method
-at this tag; delegation tools read its settings themselves.
+is a Host settings owner whose current value authorizes explicit child
+routes and names the default child route in every Session. Plugin-callable
+reads: `allowedRoutes(): AllowedModelRoute[] | undefined` (undefined when
+the setting is disabled; throws `INVALID_MODEL_SELECTION_SETTINGS` when an
+enabled setting has no route or malformed or repeated routes) and
+`defaultRoute(): AllowedModelRoute | undefined`. Each call samples the
+live setting.
+
+A request's `cwd` is Host-chosen: a relative path resolves against the
+parent's current directory, an omitted one captures that directory at
+admission, and the model-facing delegation tools pass none.

@@ -1,6 +1,6 @@
 ---
 name: dsh-plugin-shapes
-description: Use whenever `harness-eng` is writing a DSH plugin's own TypeScript — deciding whether it's a tool, hook, UI/slot, protocol-driver/service, agent-team, subagent, job, workflow, webhook, session-query, Web Client slot/panel, client-resource-provider, agent-preset, scheduled-reminder, user-question, PTC-provider/sandbox, working-directory, Git-worktree, MCP-server-registration, Session-projection, or web search/fetch provider shape, or filling in that shape's DSL. Also the reference for the Agent-passing pattern (there is no `ctx.agent`) and the `agent.inbox` API (there is no `Inbox` runtime class), for spawning or resuming an agent via `ctx.agents`/`ctx.agentLoop`, for the unified `ctx.subagents.startActivation` delegation API and subagent names, for per-Session model selection through `agent.model`, for conditional tool activation, and for experimental plugin-owned Session state records (`appendPluginRecord`/`pluginRecordOf`). Trigger on "write the plugin", "register a tool", "hook into tools/pre-execute", "wire a service", "class-form plugin", "ctx.on", "ctx.tools.register", "ctx.agent", "agent.inbox", "agent/created", "spawn a subagent", "ctx.subagents", "startActivation", "ctx.agentTeams", "ctx.jobs", "ctx.workflowEngine", "ctx.webhookRuntime", "ctx.sessionQuery", "ctx.slots", "ctx.sidebarRightTabs", "ctx.sidebarRight", "ctx.resources", "ctx.agentPresets", "ctx.agents.create", "ctx.agentLoop", "ctx.agentDefaultModel", "agent preset", "tools/pre-execute", "tools/post-execute", "ctx.schedule", "reminder", "ctx.userQuestions", "ask the user", "user-questions/request", "sidebar panel", "Web Client slot", "resource provider", "ctx.ptcRuntime", "ctx.sandbox", "ctx.sandboxPolicy", "PTC provider", "ctx.workingDirectory", "working_directory", "ctx.worktrees", "git worktree plugin", "appendPluginRecord", "pluginRecordOf", "PluginRecordMap", "agent.model", "model selection", "ctx.mcpManager", "register an MCP server", "ctx.sessionProjections", "session projection", "LlmRequestPurposeMap", "ctx.web", "registerSearchProvider", "search provider", "when condition", or any `plugins/*/src/*.ts` edit. Catalogs the plugin-facing shapes DSH supports with real, doc-verified code — so the plugin body comes from a confirmed DSL instead of a guessed or half-remembered one.
+description: Use whenever `harness-eng` is writing a DSH plugin's own TypeScript — deciding whether it's a tool, hook, UI/slot, protocol-driver/service, agent-team, subagent, job, workflow, webhook, session-query, Web Client slot/panel, client-resource-provider, agent-preset, scheduled-reminder, user-question, PTC-provider/sandbox, working-directory, Git-worktree, MCP-server-registration, Session-projection, or web search/fetch provider shape, or filling in that shape's DSL. Also the reference for the Agent-passing pattern (there is no `ctx.agent`) and the `agent.inbox` API (there is no `Inbox` runtime class), for spawning or resuming an agent via `ctx.agents`/`ctx.agentLoop`, for the unified `ctx.subagents.startActivation` delegation API and subagent names, for per-Session model selection through `agent.model`, for per-Agent tool availability (`AgentToolRegistry`), and for experimental plugin-owned Session state records (`appendPluginRecord`/`pluginRecordOf`). Trigger on "write the plugin", "register a tool", "hook into tools/pre-execute", "wire a service", "class-form plugin", "ctx.on", "ctx.tools.register", "ctx.agent", "agent.inbox", "agent/created", "spawn a subagent", "ctx.subagents", "startActivation", "ctx.agentTeams", "ctx.jobs", "ctx.workflowEngine", "ctx.webhookRuntime", "ctx.sessionQuery", "ctx.slots", "ctx.sidebarRightTabs", "ctx.sidebarRight", "ctx.resources", "ctx.agentPresets", "ctx.agents.create", "ctx.agentLoop", "ctx.agentDefaultModel", "agent preset", "tools/pre-execute", "tools/post-execute", "ctx.schedule", "reminder", "ctx.userQuestions", "ask the user", "user-questions/request", "sidebar panel", "Web Client slot", "resource provider", "ctx.ptcRuntime", "ctx.sandbox", "ctx.sandboxPolicy", "PTC provider", "ctx.workingDirectory", "workspace-root/change", "ctx.worktrees", "git worktree plugin", "appendPluginRecord", "pluginRecordOf", "PluginRecordMap", "agent.model", "model selection", "ctx.mcpManager", "register an MCP server", "ctx.sessionProjections", "session projection", "LlmRequestPurposeMap", "ctx.web", "registerSearchProvider", "search provider", "AgentToolRegistry", "ctx.tools.setRoot", "ctx.schedule.submit", or any `plugins/*/src/*.ts` edit. Catalogs the plugin-facing shapes DSH supports with real, doc-verified code — so the plugin body comes from a confirmed DSL instead of a guessed or half-remembered one.
 ---
 
 # DSH Plugin Shapes
@@ -13,7 +13,7 @@ wrapper (`package.json`'s `dsh.bundle`, `cordis.patch.yml`) that every
 shape shares regardless of which one it implements — that's the
 tool-plugin generator's concern, not this skill's.
 
-**Verified against DSH tag `dsh-v0.2.2-rc.5`**, the tag `package.json` pins
+**Verified against DSH tag `dsh-v0.3.0-rc.4`**, the tag `package.json` pins
 `@deepseek-ai/dsh` and `@deepseek-ai/dsh-tools` to. Each shape cites the
 `docs/` files it was checked against.
 
@@ -46,7 +46,20 @@ subsystem's own doc or package README first and logs friction via
 - `ctx.otel`: telemetry infrastructure whose option shapes live in its
   package README, which this skill has not read.
 - `ctx.credentials`, `ctx.credentialsController`, `ctx.deepseekAccount`:
-  Host seams with no doc-given pattern for a feature plugin.
+  Host seams with no doc-given pattern for a feature plugin
+  (`account.md`'s `resolveRequestCredential(url)` is Host-only).
+- `ctx.execHosts` and `ctx.toolExecHosts` (`exec-host.md`): an
+  experimental registry of provider-contributed execution hosts; a plugin
+  contributes a transport and connection configuration, which is
+  provider authoring rather than a feature-plugin shape.
+- `ctx.im`, `ctx.imConnector`, `ctx.imConnectorController` (`im.md`):
+  the experimental instant-messaging service, a large surface (admission
+  rules, session hosting, outbound publication) this skill has not
+  catalogued; read `im.md` first.
+- `ctx.textToSpeech` and `ctx.readAloud` (`read-aloud.md`): experimental
+  synthesis-provider routing and a Remote consumer for the browser.
+- `ctx.sharedTexture` (`shared-texture.md`): a graphics seam between the
+  Host process and the presentation document.
 - `ctx.scope`: an internal primitive with no Cordis service of its own.
 - `ctx.actionCards`: its kind fields are owned by a package README this
   skill has not read.
@@ -181,7 +194,7 @@ Each shape and the Agent-passing section live in their own file under `reference
 - Where this skill flags a doc as thin or a signature as unconfirmed
   (Shape 4's `ctx.provide()` correction, the Agent/Inbox section's
   import-specifier gap, Shapes 5/6/7/8/9/10/12/14/17/18's unrestated request-type
-  fields, the Plugin state records note's caller-restriction gap), stay
+  fields), stay
   thin rather than filling the gap — re-fetch DSH's docs for the specific
   call, and log friction via `hedgehog friction add` if the docs still
   don't cover it, instead of shipping a plugin against a guessed API.
@@ -201,11 +214,10 @@ Each shape and the Agent-passing section live in their own file under `reference
   `ResumeAgentOptions`/`AgentHandle`/`AgentFactory` unresolved beyond
   their method signatures. Shape 14 (PTC provider / sandbox) leaves its
   request/result/policy types unresolved beyond method signatures. Shape
-  15 (Working directory) is thin beyond its three confirmed methods.
+  15 (Working directory) is thin beyond its four confirmed methods.
   Shape 16 (Git worktrees) sits on an experimental package shipped off by
-  default. The Plugin state records note is experimental-package surface
-  with an unresolved caller-restriction question, thinner than any
-  numbered shape until that README is read. Shape 17 leaves
+  default. The Plugin state records note records that `appendPluginRecord` is
+  reserved for DSH's own experimental packages. Shape 17 leaves
   `McpServerRegistration` unresolved, and Shape 18's unit contract is
   confirmed but its package README is unread. Shape 19 leaves
   `LocalizedText` and the `WebError` constructor unresolved. Treat every gap as a gap,

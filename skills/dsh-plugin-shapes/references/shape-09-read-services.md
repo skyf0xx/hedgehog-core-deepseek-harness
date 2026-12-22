@@ -44,10 +44,15 @@ across a cancellable multi-session observation), `filterEvents(...)`
 (one session's complete current model surface), `traceSession(...)` and
 `traceEvent(...)` (ancestry/descendant and event-replacement tracing), and
 `readEvent(...)` (one event plus a bounded raw-log context window), and
-`inspectSession<T>(sessionId, read, signal?)` (runs a synchronous,
-non-mutating `read(session)` getter against the live or prepared cut
-without attaching or resuming a cold Session) — exact parameter shapes for
-the rest are not transcribed here.
+`getListMetadata(session)` (the metadata one live or prepared Session
+contributes to a Session list: whether it has no turn, and its latest
+human-authored prompt time) — exact parameter shapes for the rest are not
+transcribed here. `inspectSession` does not exist: read a projection's wire
+value through `using observation = await
+ctx.sessionQuery.observeSession(sessionId, { signal })` and
+`observation.projections?.values[key]`, which is computed to the end of the
+log for live and cold Sessions alike; state without a wire view is private
+to its owner's service.
 No mutation methods are documented on this service — treat it as read-only.
 
 **Honesty note:** neither service's full request/filter type
@@ -57,39 +62,26 @@ linked doc or its source file before constructing one, and log friction
 via `hedgehog friction add` if a needed shape isn't covered at the depth
 you need.
 
-**Plugin state records, per
-`docs/subsystems/session.md`'s "Plugin records" section.** New Session
-state-record APIs let an **experimental** plugin write and read its own
-append-only records in the Session log, independent of the `SessionEventMap`
-declaration-merge path Shape 2 documents for ordinary events. A plugin
-declares its payload shape on `PluginRecordMap`, then calls
-`appendPluginRecord()` to write and `pluginRecordOf()` to read:
+**Plugin state records, per `docs/subsystems/session.md`'s "Plugin
+records" section and `packages/core/session-store/README.md#write-experimental-plugin-records`.**
+`PluginRecordMap` declares payloads for the experimental `plugin:` record
+namespace in the Session log; `appendPluginRecord(session, type, data)`
+appends one record marked `ignorable: true`, and `pluginRecordOf(event)`
+returns an event as a `PluginRecord` (`type`, `seq`, `time`, `data:
+unknown`) or `undefined` for any other event. A `ctx.sessionProjections`
+unit that passes each event to `pluginRecordOf` rebuilds plugin state on
+resume (Shape 18). Records never enter model-visible history, and
+`data` stays `unknown` even when the map declares the name: the owner
+validates it, because an earlier build may have written a different
+payload.
 
-```ts
-declare module '@deepseek-ai/dsh' {
-  interface PluginRecordMap {
-    'plugin:my-plugin/note': { readonly text: string }
-  }
-}
-```
-
-A record's type is a `plugin:`-prefixed string (`PluginRecordType`); the
-written event is appended marked `ignorable: true` so it never participates
-in derived history or `SurfaceEventType` projection. `pluginRecordOf()`
-reads back a `PluginRecord` (`type`, `seq`, `time`, `data: unknown`) for
-stored records even when their payload's declaration has since changed —
-the record's own owner is responsible for validating `data` before trusting
-it, per the doc's own warning that a restored record can carry whatever
-JSON an earlier build wrote.
-
-**Honesty note:** this is explicitly an experimental-package mechanism —
-the doc defers the caller restriction (which plugins may call
-`appendPluginRecord`/`pluginRecordOf`), retention, and read-path specifics
-to `packages/core/session/README.md#write-experimental-plugin-records`,
-which this pass did not fetch. Don't assume any plugin can call these
-unconditionally; re-fetch that README before writing to `PluginRecordMap`,
-and log friction via `hedgehog friction add` if it doesn't resolve the
-caller-restriction question. `appendPluginRecord`'s and `pluginRecordOf`'s
-exact call signatures (which service hosts them, whether they take a
-`Session` or an `Agent`) aren't transcribed here either — confirm against
-`docs/subsystems/session.md` or its source before writing the call.
+**The caller restriction is resolved: don't call `appendPluginRecord`
+from a plugin you author here.** Only packages under `packages/experimental/`
+inside the DSH repository call it (the repository's
+`verify-plugin-record-callers` check rejects every other production
+caller), and the README states that plugins outside that repository
+"must not call it either". Declare nothing in `PluginRecordMap` for a
+plugin of this core. `session.md`'s event-types section notes that a
+plugin may declaration-merge extra log-only `SessionEventMap` types; read
+that section before appending any plugin-owned event, and fold the
+events with a Shape 18 projection.

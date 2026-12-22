@@ -62,12 +62,48 @@ runtime.release(owner)` when that owner ends (cleanup failures reject that
 call). Stateless providers ignore it, and retained state is never durable or
 part of the Session format. A provider's `programFormat`
 (`PtcProgramFormat`) is `'function-body'` (top-level `await`/`return`),
-`'repl'`, or `'script'` (both: top-level declarations, `await`, and a final
-expression whose value is the completion value, without top-level
-`return`); `retainsState` reports memory retention independently of the
-source form. The persistent Node provider's reset/recovery behavior lives in
-`packages/ptc-runtime/ptc-runtime-node/README.md#persistent-repl`, which
-this skill did not read.
+`'repl'`, `'scoped-repl'`, or `'script'` (the last three: top-level
+declarations, `await`, and a final expression whose value is the completion
+value, without top-level `return`); a retained `repl` shares one scope,
+while each `scoped-repl` call starts with copies of the top-level bindings
+earlier calls left, so it can declare those names again. `retainsState`
+reports memory retention independently of the source form. The shipped
+Node provider (`packages/ptc-runtime/ptc-runtime-node/README.md`) defaults
+to `executionMode: persistent-in-memory` running the scoped REPL (`replScoped`
+defaults to `true` with it); `per-call` and `vm-script` are the other modes.
+
+**Run output and bindings (`ptc-runtime.md`).** `PtcRunResult` carries
+`output: PtcOutput[]` (text and image entries in emission order,
+`{ type: 'text', text }` or `{ type: 'image', attachment }`; concatenate
+adjacent text without separators) and an optional `outputTruncated`, in
+place of a log-string array. `PtcRunRequest` takes an optional
+`discardCompletion?: boolean` that omits the completion value without JSON
+validation. A binding function is `(args, signal?: AbortSignal) =>
+Promise<PtcJsonValue>`; `args` must be lossless JSON, and a resolution may
+also be a host-issued `PtcImage` (`new PtcImage(path, attachment)`) or a
+`PtcInspectableValue` (`new PtcInspectableValue(value, text)`, JSON data
+delivered unchanged whose host text is shown only when the unchanged value
+is inspected directly); both classes export from
+`@deepseek-ai/dsh-ptc-runtime`. Program-side `inspect(...values)` displays
+text, objects, and `Image` values. A binding namespace's `global` matches
+`[A-Za-z_$][A-Za-z0-9_$]*`, excludes ECMAScript keywords and strict-mode
+names (`RESERVED_BINDING_WORDS`), and refuses `console`, `inspect`, and
+`Image` (`RESERVED_BINDING_GLOBALS`). Contract misuse rejects with
+`PtcRuntimeError`. The `'output-limit'` failure now means the required
+completion value exceeded the configured cap; captured-output overflow is
+reported as `outputTruncated`. A custom Node bootstrap configured through
+`launch.bootstrapPath` speaks protocol 6, and a custom persistent provider
+reports state loss to preserve the model's reminder after a host reset
+(`upgrade-guide/v0.2.3-alpha.3/ptc-state-loss`,
+`v0.2.3-alpha.4/ptc-bootstrap-protocol`).
+
+**`ctx.sandbox.describe(signal?)`** reports the built-in runner a provider
+already selected (`SandboxBackendDescription`: `runner`, `enforcement`)
+without wrapping argv, preparing state, or probing; it resolves `undefined`
+while the choice is unknown, when the chain is unavailable, or for an
+operator-supplied runner. `ctx.sandboxPolicy.resolve` derives the
+`workspace-write` boundary from the calling Session's current working
+directory, so a Host move of the Session moves the boundary.
 
 **Honesty note:** `PtcRunRequest`, `PtcRunSpec`, `PtcRunResult`,
 `SandboxPolicy`, `SandboxExecutionPolicy`, `SandboxPolicyRequest`, and
