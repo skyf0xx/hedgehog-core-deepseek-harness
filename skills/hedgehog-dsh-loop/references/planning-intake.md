@@ -46,8 +46,7 @@ in its turn, and wait for the answer before starting either path.
 
 1. **Run `hedgehog-planning-intake`'s Phase 0 in full**, the same shared
    shelf `full-stack-app`/`pwa-app` run: state the BMAD attribution, then
-   `bmad-forge-idea` → `bmad-brainstorming` → `bmad-product-brief` →
-   `bmad-prfaq` → `bmad-prd` → `bmad-ux` → `bmad-deep-recon`, archived to
+   run every shelf skill in the order that skill gives, archived to
    `.hedgehog/BMAD/` with that skill's fixed layout. This plugin's own
    name, goal, and shape (tool, hook, UI, or protocol-driver — see
    `dsh-plugin-shapes/SKILL.md`) should fall out of the PRD and UX spec by
