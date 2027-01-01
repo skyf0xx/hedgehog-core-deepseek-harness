@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@deepseek-ai/dsh": "0.3.0-rc.4",
-    "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/cordis": "4.3.0",
     "@deepseek-ai/dsh-tools": "0.3.0-rc.4"
   },
   "pnpm": {
